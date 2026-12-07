@@ -219,6 +219,7 @@ GP_SERVERCERT="${GP_SERVERCERT:-pin-sha256:LlpqmnmxjtMv8ni12g2yn2hJQ1hL7W0aOSauJ
 GP_PID_FILE="$DATA_DIR/run/globalprotect.pid"
 GP_LOG_FILE="$DATA_DIR/run/globalprotect.log"
 GP_RECONNECT_FLAG="$DATA_DIR/run/gp-auto-reconnect"
+GP_AUTH_FAILED_FLAG="$DATA_DIR/run/gp-auth-failed"
 GP_KEYCHAIN_PASSWORD="vpn-gp"
 GP_KEYCHAIN_USER="vpn-gp-user"
 # PATH alone is not enough: SwiftBar/launchd contexts don't get the
@@ -255,6 +256,7 @@ gp_store_credentials() {
     security add-generic-password -s "$GP_KEYCHAIN_USER" -a "globalprotect" -w "$user" -T /usr/bin/security 2>/dev/null
     security delete-generic-password -s "$GP_KEYCHAIN_PASSWORD" 2>/dev/null || true
     security add-generic-password -s "$GP_KEYCHAIN_PASSWORD" -a "globalprotect" -w "$pw" -T /usr/bin/security 2>/dev/null
+    rm -f "$GP_AUTH_FAILED_FLAG"
     ok "GlobalProtect: credentials stored in keychain"
 }
 
@@ -405,6 +407,8 @@ _gp_up_inner() {
     fi
 
     # Pipe password + gateway selection (openconnect reads both from stdin)
+    local log_start
+    log_start=$(( $(wc -l < "$GP_LOG_FILE" 2>/dev/null || echo 0) + 1 ))
     if ! printf '%s\n%s\n' "$password" "$GP_GATEWAY" | sudo "$OPENCONNECT_BIN" \
         --protocol=gp \
         --user="$user" \
@@ -416,9 +420,22 @@ _gp_up_inner() {
         --reconnect-timeout=0 \
         "$GP_PORTAL" \
         >> "$GP_LOG_FILE" 2>&1; then
+        # The PAN portal answers a rejected password with HTTP 512 on
+        # getconfig.esp. Retrying with the same keychain password only
+        # walks the AD account towards lockout, so stop auto-reconnect,
+        # leave a flag for the menu, and tell the user what to do.
+        if tail -n +"$log_start" "$GP_LOG_FILE" 2>/dev/null | grep -q "status code 512"; then
+            touch "$GP_AUTH_FAILED_FLAG"
+            rm -f "$GP_RECONNECT_FLAG"
+            err "GlobalProtect: a portál elutasította a jelszót (lejárt/megváltozott?)"
+            err "Run: vpn gp-set-credentials"
+            osascript -e 'display notification "A portál elutasította a jelszót — frissítsd: vpn gp-set-credentials" with title "GlobalProtect"' 2>/dev/null || true
+            return 1
+        fi
         err "GlobalProtect: openconnect failed (see $GP_LOG_FILE)"
         return 1
     fi
+    rm -f "$GP_AUTH_FAILED_FLAG"
 
     # Wait for tunnel to come up
     local i=0

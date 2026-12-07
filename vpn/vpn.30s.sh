@@ -256,6 +256,12 @@ if [[ "$GP_ENABLED" == "true" ]]; then
     elif [[ "$gp" == "connecting" ]]; then
         gp_phase=$(head -1 "$VPN_DIR/run/gp-connecting" 2>/dev/null)
         echo "GlobalProtect — ${gp_phase:-kapcsolódás…} | size=13 color=$(status_color "$gp")"
+    elif [[ -f "$VPN_DIR/run/gp-auth-failed" ]]; then
+        # gp_up saw the portal reject the keychain password: retrying would
+        # only risk an AD lockout, so the item offers the credential update.
+        echo "GlobalProtect — jelszó elutasítva | size=13 color=$(status_color disconnected)"
+        echo "--Jelszó frissítése… | bash=$VPN param1=gp-set-credentials terminal=true refresh=true"
+        echo "--Újrapróbálás | bash=$VPN param1=gp-up terminal=false refresh=true"
     else
         echo "GlobalProtect | size=13 color=$(status_color "$gp") bash=$VPN param1=gp-up terminal=false refresh=true"
         echo "GlobalProtect (verbose) | size=13 color=$(status_color "$gp") bash=$VPN param1=gp-up terminal=true refresh=true alternate=true"
