@@ -55,7 +55,12 @@ fi
 # ── 3. Remove sudoers config ────────────────────────────
 # The current template NOPASSWD's /bin/rm, so this is passwordless;
 # older templates escalate via sudo (admin) or the macOS admin dialog.
-if [ -f "$SUDOERS_FILE" ] || [ -f "$SUDOERS_FILE_OLD" ]; then
+# A non-admin user cannot recreate the file (install needs an admin's
+# credentials), and the update recipe runs uninstall before every reinstall,
+# so for them removal is a one-way door: keep it.
+if { [ -f "$SUDOERS_FILE" ] || [ -f "$SUDOERS_FILE_OLD" ]; } && ! sudoers_user_is_admin; then
+    gum log --level info --prefix "·" "Sudoers config: megtartva (nem-admin user — visszaállítani csak admin tudná)"
+elif [ -f "$SUDOERS_FILE" ] || [ -f "$SUDOERS_FILE_OLD" ]; then
     if sudoers_remove; then
         gum log --level info --prefix "✓" "Sudoers config removed"
     else
