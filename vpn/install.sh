@@ -229,7 +229,8 @@ fi
 # Content is generated/compared/written via the shared sudoers.sh —
 # works from a non-admin user too (macOS admin dialog / su recipe).
 source "$TOOL_DIR/sudoers.sh"
-if [ -x "$OVPN_BIN" ]; then
+# Either leg needs it: GP (sudo openconnect) works without AWS VPN Client.
+if [ -x "$OVPN_BIN" ] || [ -x "$(_sudoers_openconnect_bin)" ]; then
     if [ "$(sudoers_status)" = "current" ]; then
         gum log --level info --prefix "✓" "VPN sudoers: configured"
     else

@@ -241,13 +241,11 @@ case "${1:-}" in
         ;;
     setup|setup-sudoers)
         source "$SCRIPT_DIR/sudoers.sh"
-        if [ ! -x "$SUDOERS_OVPN_BIN" ]; then
-            err "AWS VPN Client not installed — install it first"
-            err "  https://self-service.clientvpn.amazonaws.com/endpoints/cvpn-endpoint-022755a701a9c6b8c"
-            exit 1
-        fi
-        if [ ! -x "$(_sudoers_openconnect_bin)" ]; then
-            err "openconnect not installed — run: brew install openconnect"
+        # Either leg alone is a valid setup (GP-only machine has no AWS client)
+        if [ ! -x "$SUDOERS_OVPN_BIN" ] && [ ! -x "$(_sudoers_openconnect_bin)" ]; then
+            err "Neither AWS VPN Client nor openconnect is installed"
+            err "  AWS: https://self-service.clientvpn.amazonaws.com/endpoints/cvpn-endpoint-022755a701a9c6b8c"
+            err "  GP:  brew install openconnect"
             exit 1
         fi
         status="$(sudoers_status)"
