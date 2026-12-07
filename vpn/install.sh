@@ -16,6 +16,7 @@ fi
 
 # Dependency tracker (shared with root uninstall.sh)
 DEPS_FILE="$HOME/.config/ofsz-tooling/.installed-deps"
+mkdir -p "$(dirname "$DEPS_FILE")"  # standalone mode: setup.sh did not create it
 [ -f "$DEPS_FILE" ] || touch "$DEPS_FILE"
 _mark_dep() { grep -qx "$1" "$DEPS_FILE" 2>/dev/null || echo "$1" >> "$DEPS_FILE"; }
 
